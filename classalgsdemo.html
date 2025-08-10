@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Demonstrador Visual de Algoritmos de Ordenação</title>
+  <style>
+    :root{
+      --bg:#0f1724; --panel:#0b1220; --accent:#06b6d4; --muted:#94a3b8; --glass:rgba(255,255,255,0.04);
+    }
+    *{box-sizing:border-box;font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#071024 0%, #081427 60%);color:#e6eef6}
+    header{display:flex;align-items:center;gap:16px;padding:20px}
+    header h1{font-size:18px;margin:0}
+    .container{display:grid;grid-template-columns:320px 1fr;gap:18px;padding:18px}
+    .panel{background:var(--panel);border-radius:12px;padding:16px;box-shadow:0 6px 18px rgba(2,6,23,0.6)}
+    .controls{display:flex;flex-direction:column;gap:12px}
+    label{font-size:13px;color:var(--muted)}
+    select,input[type=range],button{width:100%;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:var(--glass);color:inherit}
+    .row{display:flex;gap:8px}
+    .row button{flex:1}
+    .visual{background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);display:flex;align-items:flex-end;padding:16px;border-radius:12px;min-height:420px;overflow:hidden}
+    .bars{display:flex;align-items:flex-end;height:100%;width:100%;gap:2px}
+    .bar{flex:1;background:linear-gradient(180deg,#38bdf8,#06b6d4);border-radius:3px 3px 0 0;position:relative}
+    .bar.small{background:linear-gradient(180deg,#60a5fa,#3b82f6)}
+    .bar.highlight{box-shadow:0 0 12px rgba(6,182,212,0.9);}
+    .bar.compare{box-shadow:0 0 8px rgba(255,234,115,0.95);}    
+    .bar.swap{box-shadow:0 0 12px rgba(255,99,132,0.95);}    
+    .meta{display:flex;gap:12px;align-items:center;font-size:13px;color:var(--muted);margin-top:10px}
+    .legend{display:flex;gap:10px;flex-wrap:wrap}
+    .legend span{background:rgba(255,255,255,0.04);padding:6px 8px;border-radius:999px;font-size:12px}
+    footer{padding:12px;color:var(--muted);font-size:13px;text-align:center}
+    .credits{font-size:12px;color:var(--muted);margin-top:8px}
+    /* responsive */
+    @media (max-width:900px){.container{grid-template-columns:1fr;}}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Demonstrador Visual de Algoritmos de Ordenação</h1>
+    <div class="credits">Escolha um algoritmo — inclui 15 implementações (onde faz sentido).</div>
+  </header>
+  <div class="container">
+    <aside class="panel">
+      <div class="controls">
+        <div>
+          <label for="algorithm">Algoritmo</label>
+          <select id="algorithm">
+            <option>Selection Sort</option>
+            <option>Insertion Sort</option>
+            <option>Bubble Sort</option>
+            <option>Cocktail Shaker Sort</option>
+            <option>Gnome Sort</option>
+            <option>Shell Sort</option>
+            <option>Quick Sort</option>
+            <option>Merge Sort</option>
+            <option>Heap Sort</option>
+            <option>Radix Sort (LSD)</option>
+            <option>Radix Sort (MSD)</option>
+            <option>Bitonic Sort</option>
+            <option>Bogo Sort</option>
+            <option>std::sort (JS Native)</option>
+            <option>std::stable_sort (Merge Sort)</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="size">Tamanho do array: <span id="sizeVal">40</span></label>
+          <input id="size" type="range" min="5" max="160" value="40" />
+        </div>
+
+        <div>
+          <label for="speed">Velocidade: <span id="speedVal">250</span> ms</label>
+          <input id="speed" type="range" min="5" max="1000" value="250" />
+        </div>
+
+        <div class="row">
+          <button id="newArray">Gerar Aleatório</button>
+          <button id="nearlySorted">Quase Ordenado</button>
+        </div>
+
+        <div class="row">
+          <button id="start">Iniciar</button>
+          <button id="pause">Pausar</button>
+        </div>
+
+        <div class="row">
+          <button id="step">Passo</button>
+          <button id="reset">Reset</button>
+        </div>
+
+        <div>
+          <label for="order">Ordem</label>
+          <select id="order">
+            <option value="asc">Crescente</option>
+            <option value="desc">Decrescente</option>
+          </select>
+        </div>
+
+        <div class="meta">
+          <div class="legend">
+            <span>Comparando</span>
+            <span>Troca</span>
+            <span>Finalizado</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="panel visual">
+      <div id="visual" class="bars"></div>
+    </main>
+  </div>
+
+  <footer class="panel" style="margin:18px;border-radius:12px;text-align:left;">
+    <div><strong>Dicas:</strong> Algoritmos como Bitonic exigem que o número de barras seja potência de 2 — aqui o visualizador ajusta automaticamente. Bogo Sort só funciona em arrays muito pequenos e é intencionalmente lento/"brincalhão".</div>
+  </footer>
+
+  <script>
+    // --- Utilitários ---
+    const $ = id => document.getElementById(id);
+    const visual = $('visual');
+    const algorithmSel = $('algorithm');
+    const sizeInput = $('size');
+    const sizeVal = $('sizeVal');
+    const speedInput = $('speed');
+    const speedVal = $('speedVal');
+    const startBtn = $('start');
+    const pauseBtn = $('pause');
+    const newBtn = $('newArray');
+    const nearlyBtn = $('nearlySorted');
+    const stepBtn = $('step');
+    const resetBtn = $('reset');
+    const orderSel = $('order');
+
+    let array = [];
+    let bars = [];
+    let running = false;
+    let paused = false;
+    let stepMode = false;
+    let delay = parseInt(speedInput.value);
+    let actions = []; // {type:'compare'|'swap'|'set'|'mark', i, j, value}
+    let actionIndex = 0;
+
+    function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+
+    function randInt(min,max){return Math.floor(Math.random()*(max-min+1))+min}
+
+    function clampPowerOfTwo(n){let p=1;while(p<n)p<<=1;return p}
+
+    // --- UI handlers ---
+    sizeInput.oninput = ()=>{sizeVal.textContent = sizeInput.value; generateArray();}
+    speedInput.oninput = ()=>{speedVal.textContent=speedInput.value; delay=parseInt(speedInput.value);}
+
+    newBtn.onclick = ()=>{generateArray();}
+    nearlyBtn.onclick = ()=>{generateNearlySorted();}
+    startBtn.onclick = ()=>{start();}
+    pauseBtn.onclick = ()=>{paused=true;running=false}
+    resetBtn.onclick = ()=>{paused=false;running=false;actionIndex=0;renderArray();}
+    stepBtn.onclick = ()=>{if(!running){stepMode=true;paused=false;runActions().finally(()=>{stepMode=false;paused=true})}}
+
+    algorithmSel.onchange = ()=>{generateArray();}
+    orderSel.onchange = ()=>{generateArray();}
+
+    // --- Array generation & rendering ---
+    function generateArray(){
+      const n = parseInt(sizeInput.value);
+      array = Array.from({length:n},()=>randInt(5,500));
+      if(algorithmSel.value==='Bitonic Sort'){
+        // bitonic prefers power of two: pad with copies of max to reach power of two
+        const p = clampPowerOfTwo(n);
+        while(array.length<p) array.push(Math.max(...array));
+      }
+      actionIndex=0;actions=[];running=false;paused=false;renderArray();
+    }
+    function generateNearlySorted(){
+      const n = parseInt(sizeInput.value);
+      array = Array.from({length:n},(_,i)=>Math.round((i+1)/(n+1)*500));
+      // make a few swaps
+      for(let k=0;k<Math.max(1,Math.floor(n*0.04));k++){
+        const i=randInt(0,n-1), j=randInt(0,n-1); [array[i],array[j]]=[array[j],array[i]];
+      }
+      if(algorithmSel.value==='Bitonic Sort'){
+        const p = clampPowerOfTwo(n);
+        while(array.length<p) array.push(Math.max(...array));
+      }
+      actionIndex=0;actions=[];running=false;paused=false;renderArray();
+    }
+
+    function renderArray(highlights={}){
+      visual.innerHTML='';
+      const maxv = Math.max(...array);
+      for(let i=0;i<array.length;i++){
+        const h = Math.round((array[i]/maxv)*100);
+        const b = document.createElement('div');
+        b.className='bar';
+        b.style.height = (h<2?2:h)+'%';
+        b.title = array[i];
+        if(highlights.compare && highlights.compare.includes(i)) b.classList.add('compare');
+        if(highlights.swap && highlights.swap.includes(i)) b.classList.add('swap');
+        if(highlights.sorted && highlights.sorted.includes(i)) b.style.opacity = 0.5;
+        visual.appendChild(b);
+        bars[i]=b;
+      }
+    }
+
+    // --- Action system ---
+    function pushCompare(i,j){actions.push({type:'compare',i,j});}
+    function pushSwap(i,j){actions.push({type:'swap',i,j});}
+    function pushSet(i,value){actions.push({type:'set',i,value});}
+    function pushMarkSorted(i){actions.push({type:'mark',i});}
+
+    async function runActions(){
+      running=true;paused=false;
+      while(actionIndex<actions.length && running){
+        const a = actions[actionIndex++];
+        switch(a.type){
+          case 'compare':
+            highlight([a.i,a.j],'compare');
+            await stepDelay();
+            break;
+          case 'swap':
+            highlight([a.i,a.j],'swap');
+            await animateSwap(a.i,a.j);
+            break;
+          case 'set':
+            highlight([a.i],'swap');
+            array[a.i]=a.value; renderArray();
+            await stepDelay();
+            break;
+          case 'mark':
+            markSorted(a.i);
+            await stepDelay();
+            break;
+        }
+        if(paused) break;
+        if(stepMode) break;
+      }
+      running=false;
+    }
+
+    function highlight(indices,type){
+      renderArray({[type]:indices});
+    }
+    function markSorted(i){
+      if(bars[i]) bars[i].style.background='linear-gradient(180deg,#10b981,#059669)';
+    }
+
+    async function animateSwap(i,j){
+      // swap values
+      [array[i],array[j]]=[array[j],array[i]];
+      renderArray({swap:[i,j]});
+      await stepDelay();
+    }
+
+    function stepDelay(){
+      return new Promise(resolve=>{
+        setTimeout(resolve, delay);
+      });
+    }
+
+    // --- Algorithm implementations (populate actions array) ---
+    function generateActions(){
+      actions = [];
+      const arr = array.slice();
+      const asc = orderSel.value==='asc' ? 1 : -1;
+      const cmp = (a,b)=> (a-b)*asc;
+
+      // Helper to push mark for range
+      function markRangeSorted(from,to){
+        for(let k=from;k<=to;k++) pushMarkSorted(k);
+      }
+
+      // Selection Sort
+      function selectionSort(){
+        for(let i=0;i<arr.length-1;i++){
+          let best=i;
+          for(let j=i+1;j<arr.length;j++){
+            pushCompare(best,j);
+            if(cmp(arr[j],arr[best])<0) best=j;
+          }
+          if(best!==i){ pushSwap(i,best); [arr[i],arr[best]]=[arr[best],arr[i]]; }
+          pushMarkSorted(i);
+        }
+        pushMarkSorted(arr.length-1);
+      }
+
+      // Insertion Sort
+      function insertionSort(){
+        for(let i=1;i<arr.length;i++){
+          let key=arr[i];
+          let j=i-1;
+          while(j>=0){ pushCompare(j,i); if(cmp(arr[j],key)<=0) break; pushSet(j+1,arr[j]); arr[j+1]=arr[j]; j--; }
+          pushSet(j+1,key); arr[j+1]=key;
+        }
+        markRangeSorted(0,arr.length-1);
+      }
+
+      // Bubble Sort
+      function bubbleSort(){
+        for(let i=0;i<arr.length;i++){
+          let swapped=false;
+          for(let j=0;j<arr.length-1-i;j++){
+            pushCompare(j,j+1);
+            if(cmp(arr[j],arr[j+1])>0){ pushSwap(j,j+1); [arr[j],arr[j+1]]=[arr[j+1],arr[j]]; swapped=true; }
+          }
+          pushMarkSorted(arr.length-1-i);
+          if(!swapped) break;
+        }
+      }
+
+      // Cocktail Shaker
+      function cocktail(){
+        let start=0,end=arr.length-1;let swapped=true;
+        while(swapped){ swapped=false; for(let i=start;i<end;i++){ pushCompare(i,i+1); if(cmp(arr[i],arr[i+1])>0){ pushSwap(i,i+1); [arr[i],arr[i+1]]=[arr[i+1],arr[i]]; swapped=true; }} end--; if(!swapped) break; for(let i=end;i>start;i--){ pushCompare(i-1,i); if(cmp(arr[i-1],arr[i])>0){ pushSwap(i-1,i); [arr[i-1],arr[i]]=[arr[i],arr[i-1]]; swapped=true; }} start++; }
+        markRangeSorted(0,arr.length-1);
+      }
+
+      // Gnome Sort
+      function gnome(){
+        let index=0;
+        while(index<arr.length){ if(index==0) index++; pushCompare(index-1,index); if(cmp(arr[index-1],arr[index])<=0){ index++; } else { pushSwap(index-1,index); [arr[index-1],arr[index]]=[arr[index],arr[index-1]]; index--; } }
+        markRangeSorted(0,arr.length-1);
+      }
+
+      // Shell Sort (using gap sequence: N/2..1)
+      function shell(){
+        for(let gap=Math.floor(arr.length/2);gap>0;gap=Math.floor(gap/2)){
+          for(let i=gap;i<arr.length;i++){
+            let temp=arr[i]; let j=i;
+            while(j>=gap){ pushCompare(j-gap,i); if(cmp(arr[j-gap],temp)<=0) break; pushSet(j,arr[j-gap]); arr[j]=arr[j-gap]; j-=gap; }
+            pushSet(j,temp); arr[j]=temp;
+          }
+        }
+        markRangeSorted(0,arr.length-1);
+      }
+
+      // Quick Sort
+      function quick(l=0,r=arr.length-1){
+        if(l>=r) return;
+        let pivot = arr[Math.floor((l+r)/2)];
+        let i=l,j=r;
+        while(i<=j){ while(cmp(arr[i],pivot)<0){ pushCompare(i,'pivot'); i++; } while(cmp(arr[j],pivot)>0){ pushCompare(j,'pivot'); j--; } if(i<=j){ pushSwap(i,j); [arr[i],arr[j]]=[arr[j],arr[i]]; i++; j--; } }
+        if(l<j) quick(l,j); if(i<r) quick(i,r);
+      }
+
+      // Merge Sort
+      function mergeSort(){
+        function merge(l, m, r){
+          let left=arr.slice(l,m+1), right=arr.slice(m+1,r+1);
+          let i=0,j=0,k=l;
+          while(i<left.length && j<right.length){ pushCompare(l+i,m+1+j); if(cmp(left[i],right[j])<=0){ pushSet(k,left[i]); arr[k++]=left[i++]; } else { pushSet(k,right[j]); arr[k++]=right[j++]; } }
+          while(i<left.length){ pushSet(k,left[i]); arr[k++]=left[i++]; }
+          while(j<right.length){ pushSet(k,right[j]); arr[k++]=right[j++]; }
+        }
+        function ms(l,r){ if(l>=r) return; const m=Math.floor((l+r)/2); ms(l,m); ms(m+1,r); merge(l,m,r); }
+        ms(0,arr.length-1); markRangeSorted(0,arr.length-1);
+      }
+
+      // Heap Sort
+      function heapSort(){
+        function heapify(n,i){
+          let largest=i; let l=2*i+1, r=2*i+2;
+          if(l<n){ pushCompare(l,largest); if(cmp(arr[l],arr[largest])>0) largest=l; }
+          if(r<n){ pushCompare(r,largest); if(cmp(arr[r],arr[largest])>0) largest=r; }
+          if(largest!==i){ pushSwap(i,largest); [arr[i],arr[largest]]=[arr[largest],arr[i]]; heapify(n,largest); }
+        }
+        let n=arr.length;
+        for(let i=Math.floor(n/2)-1;i>=0;i--) heapify(n,i);
+        for(let i=n-1;i>0;i--){ pushSwap(0,i); [arr[0],arr[i]]=[arr[i],arr[0]]; heapify(i,0); pushMarkSorted(i); }
+        pushMarkSorted(0);
+      }
+
+      // Radix Sort (LSD) - base 10, non-negative integers
+      function radixLSD(){
+        const max = Math.max(...arr.map(x=>Math.abs(x)));
+        let exp=1;
+        let n=arr.length;
+        let aux=new Array(n);
+        while(Math.floor(max/exp)>0){
+          let bucket = Array.from({length:10},()=>0);
+          for(let i=0;i<n;i++){ let d=Math.floor((Math.abs(arr[i])/exp)%10); bucket[d]++; }
+          for(let i=1;i<10;i++) bucket[i]+=bucket[i-1];
+          for(let i=n-1;i>=0;i--){ let d=Math.floor((Math.abs(arr[i])/exp)%10); aux[--bucket[d]] = arr[i]; }
+          for(let i=0;i<n;i++){ pushSet(i,aux[i]); arr[i]=aux[i]; }
+          exp*=10;
+        }
+        markRangeSorted(0,arr.length-1);
+      }
+
+      // Radix MSD - recursive (simplified)
+      function radixMSD(){
+        const max = Math.max(...arr.map(x=>Math.abs(x)));
+        let maxDigits = Math.floor(Math.log10(max||1))+1;
+        function msdSort(a,d){
+          if(a.length<=1 || d<0) return a;
+          let buckets=Array.from({length:10},()=>[]);
+          for(let x of a){ let digit = Math.floor((Math.abs(x)/Math.pow(10,d))%10); buckets[digit].push(x); }
+          let res=[];
+          for(let k=0;k<10;k++){ let sortedBucket=msdSort(buckets[k],d-1); res=res.concat(sortedBucket); }
+          return res;
+        }
+        const sorted = msdSort(arr.slice(), maxDigits-1);
+        for(let i=0;i<arr.length;i++){ pushSet(i,sorted[i]); arr[i]=sorted[i]; }
+        markRangeSorted(0,arr.length-1);
+      }
+
+      // Bitonic Sort (requires power of two)
+      function bitonicSort(){
+        const N = arr.length;
+        function compareAndSwap(i,j,dir){ pushCompare(i,j); if((arr[i]>arr[j]) === dir){ pushSwap(i,j); [arr[i],arr[j]]=[arr[j],arr[i]]; } }
+        function bitonicMerge(lo, cnt, dir){
+          if(cnt>1){ let k=cnt>>1; for(let i=lo;i<lo+k;i++) compareAndSwap(i,i+k,dir); bitonicMerge(lo,k,dir); bitonicMerge(lo+k,k,dir); }
+        }
+        function bitonic(lo,cnt,dir){ if(cnt>1){ let k=cnt>>1; bitonic(lo,k,1); bitonic(lo+k,k,0); bitonicMerge(lo,cnt,dir); }}
+        bitonic(0,N, orderSel.value==='asc');
+        markRangeSorted(0,N-1);
+      }
+
+      // Bogo Sort (only for very small arrays)
+      function bogoSort(){
+        function isSorted(a){ for(let i=1;i<a.length;i++){ pushCompare(i-1,i); if(cmp(a[i-1],a[i])>0) return false; } return true; }
+        let tries=0; while(!isSorted(arr) && tries<20000){ // safety cap
+          // shuffle
+          for(let i=arr.length-1;i>0;i--){ const j=randInt(0,i); pushSwap(i,j); [arr[i],arr[j]]=[arr[j],arr[i]]; }
+          tries++;
+        }
+        markRangeSorted(0,arr.length-1);
+      }
+
+      // std::sort (JS native)
+      function stdSort(){
+        const copy = arr.slice();
+        copy.sort((a,b)=>cmp(a,b));
+        for(let i=0;i<arr.length;i++){ pushSet(i,copy[i]); arr[i]=copy[i]; }
+        markRangeSorted(0,arr.length-1);
+      }
+
+      // std::stable_sort -> merge
+      function stdStableSort(){ mergeSort(); }
+
+      // Choose by selection
+      const name = algorithmSel.value;
+      switch(name){
+        case 'Selection Sort': selectionSort(); break;
+        case 'Insertion Sort': insertionSort(); break;
+        case 'Bubble Sort': bubbleSort(); break;
+        case 'Cocktail Shaker Sort': cocktail(); break;
+        case 'Gnome Sort': gnome(); break;
+        case 'Shell Sort': shell(); break;
+        case 'Quick Sort': quick(0,arr.length-1); markRangeSorted(0,arr.length-1); break;
+        case 'Merge Sort': mergeSort(); break;
+        case 'Heap Sort': heapSort(); break;
+        case 'Radix Sort (LSD)': radixLSD(); break;
+        case 'Radix Sort (MSD)': radixMSD(); break;
+        case 'Bitonic Sort': bitonicSort(); break;
+        case 'Bogo Sort': bogoSort(); break;
+        case 'std::sort (JS Native)': stdSort(); break;
+        case 'std::stable_sort (Merge Sort)': stdStableSort(); break;
+        default: selectionSort(); break;
+      }
+    }
+
+    // --- Start flow ---
+    async function start(){
+      if(running) return; actions=[]; actionIndex=0; generateActions();
+      // render initial
+      renderArray();
+      // if Bogo and array too big, warn
+      if(algorithmSel.value==='Bogo Sort' && array.length>8){
+        if(!confirm('Bogo Sort é extremamente lento — tamanho atual='+array.length+' . Deseja continuar?')) return;
+      }
+      await runActions();
+    }
+
+    // initialize
+    generateArray();
+
+    // keyboard shortcuts
+    window.addEventListener('keydown',e=>{
+      if(e.key===' '){ e.preventDefault(); if(running){ paused=true; running=false } else { start(); } }
+      if(e.key==='ArrowRight') stepBtn.click();
+    });
+
+  </script>
+</body>
+</html>
